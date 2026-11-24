@@ -4,6 +4,11 @@
 //
 // The app tells modules nothing about where the transcript is scrolled. So "previous" counts from the message the
 // module last jumped to, not from what is on screen. The outline button's badge shows that place ("3/12").
+//
+// While Pi works in the open session, the app puts Steer, Queue, and Stop in the same row. The three buttons then go,
+// to leave them room, and come back when the run ends. The server module sends `run` events for this. A tab that opens
+// while Pi already works does not know it yet, so it shows the buttons until the next event. The keys and the outline
+// in the menu and the launcher stay all the time.
 
 export const pocketApi = 1;
 
@@ -34,6 +39,9 @@ export default function setup(pocket) {
     // The newest message when the module last looked. A new one resets the place to the bottom.
     let newest = null;
     let busy = false;
+    // The outline button while it shows, and its badge, kept while the buttons are away.
+    let outline = null;
+    let badge = null;
 
     /** All of the people's messages in the open session, oldest first, or null when another session opened. */
     async function readAll(signal) {
@@ -95,7 +103,8 @@ export default function setup(pocket) {
     }
 
     function showPlace(index, total) {
-        outline.update({ badge: index >= 0 && total > 0 ? `${index + 1}/${total}` : null });
+        badge = index >= 0 && total > 0 ? `${index + 1}/${total}` : null;
+        outline?.update({ badge });
     }
 
     async function jump(message, index, total) {
@@ -117,6 +126,7 @@ export default function setup(pocket) {
 
         if (pocket.conversationId() === null) {
             pocket.notify("info", "Open a session first.");
+
             return;
         }
 
@@ -131,6 +141,7 @@ export default function setup(pocket) {
 
             if (list.length === 0) {
                 pocket.notify("info", "This session has no messages from people yet.");
+
                 return;
             }
 
@@ -142,11 +153,13 @@ export default function setup(pocket) {
 
                 if (target < 0) {
                     pocket.notify("info", "This is the first message.");
+
                     return;
                 }
             } else {
                 if (index === -1) {
                     pocket.notify("info", "No newer message. Use ↑ to go back.");
+
                     return;
                 }
 
@@ -154,12 +167,17 @@ export default function setup(pocket) {
 
                 if (target >= list.length) {
                     pocket.notify("info", "This is the newest message.");
+
                     return;
                 }
             }
 
             // A message the transcript cannot show (one of a forked or compacted part): try the next one along.
-            for (let tries = 0; target >= 0 && target < list.length && tries < 5; tries++, target += direction) {
+            for (
+                let tries = 0;
+                target >= 0 && target < list.length && tries < 5;
+                tries++, target += direction
+            ) {
                 if (await jump(list[target], target, list.length)) {
                     return;
                 }
@@ -187,7 +205,12 @@ export default function setup(pocket) {
 
         return today
             ? date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-            : date.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+            : date.toLocaleString([], {
+                  month: "short",
+                  day: "numeric",
+                  hour: "2-digit",
+                  minute: "2-digit",
+              });
     }
 
     /** The outline: every message from people, oldest first, with a filter. A tap jumps to one. */
@@ -203,6 +226,7 @@ export default function setup(pocket) {
                 (messages) => {
                     if (messages === null) {
                         close();
+
                         return;
                     }
 
@@ -244,7 +268,9 @@ export default function setup(pocket) {
             const words = filter.trim().toLowerCase();
             const all = list.map((message, index) => ({ message, index }));
 
-            return words === "" ? all : all.filter(({ message }) => message.text.toLowerCase().includes(words));
+            return words === ""
+                ? all
+                : all.filter(({ message }) => message.text.toLowerCase().includes(words));
         }, [list, filter]);
 
         if (error) {
@@ -275,44 +301,118 @@ export default function setup(pocket) {
                 onInput=${(event) => setFilter(event.currentTarget.value)}
                 style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit"
             />
-            <div ref=${listRef} style="display:flex;flex-direction:column;gap:2px;max-height:65vh;overflow-y:auto">
-                ${shown.length === 0
-                    ? html`<p class="muted small">No message has these words.</p>`
-                    : shown.map(
-                          ({ message, index }) =>
-                              html`<button
-                                  key=${message.id}
-                                  data-current=${message.id === cursor ? "" : undefined}
-                                  onClick=${() => void pick(message, index)}
-                                  style="display:flex;flex:none;gap:10px;align-items:flex-start;text-align:left;width:100%;height:auto;padding:10px 8px;border:0;border-radius:8px;background:${message.id ===
-                                  cursor
-                                      ? "var(--card)"
-                                      : "transparent"};color:var(--text);font:inherit;cursor:pointer;min-height:44px"
-                              >
-                                  <span class="muted small mono" style="flex:none;min-width:2.5em;text-align:right"
-                                      >${index + 1}</span
+            <div
+                ref=${listRef}
+                style="display:flex;flex-direction:column;gap:2px;max-height:65vh;overflow-y:auto"
+            >
+                ${
+                    shown.length === 0
+                        ? html`<p class="muted small">No message has these words.</p>`
+                        : shown.map(
+                              ({ message, index }) =>
+                                  html`<button
+                                      key=${message.id}
+                                      data-current=${message.id === cursor ? "" : undefined}
+                                      onClick=${() => void pick(message, index)}
+                                      style="display:flex;flex:none;gap:10px;align-items:flex-start;text-align:left;width:100%;height:auto;padding:10px 8px;border:0;border-radius:8px;background:${
+                                          message.id === cursor ? "var(--card)" : "transparent"
+                                      };color:var(--text);font:inherit;cursor:pointer;min-height:44px"
                                   >
-                                  <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
                                       <span
-                                          style="display:-webkit-box;line-height:1.35;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word"
-                                          >${message.text.trim() || "(attachment)"}</span
+                                          class="muted small mono"
+                                          style="flex:none;min-width:2.5em;text-align:right"
+                                          >${index + 1}</span
                                       >
-                                      <span class="muted small" style="display:block"
-                                          >${[message.by?.name, when(message.at)].filter(Boolean).join(" · ")}</span
+                                      <span
+                                          style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"
                                       >
-                                  </span>
-                              </button>`,
-                      )}
+                                          <span
+                                              style="display:-webkit-box;line-height:1.35;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word"
+                                              >${message.text.trim() || "(attachment)"}</span
+                                          >
+                                          <span class="muted small" style="display:block"
+                                              >${[message.by?.name, when(message.at)].filter(Boolean).join(" · ")}</span
+                                          >
+                                      </span>
+                                  </button>`,
+                          )
+                }
             </div>
         </div>`;
     }
 
     pocket.sheet({ id: "outline", title: "Your messages", component: Outline });
 
-    // By the message box, so they show on a phone too (the top bar drops module buttons there).
-    pocket.composerButton({ id: "prev", title: "Previous message (Alt+↑)", iconPath: UP, run: () => step(-1) });
-    pocket.composerButton({ id: "next", title: "Next message (Alt+↓)", iconPath: DOWN, run: () => step(1) });
-    const outline = pocket.composerButton({ id: "outline", title: "All your messages", iconPath: LIST, sheet: "outline" });
+    // By the message box, so they show on a phone too (the top bar drops module buttons there). They go while Pi works
+    // in the open session: see the comment at the top.
+    let buttons = [];
+    // Sessions where Pi works now, as the `run` events since this tab loaded tell.
+    const working = new Set();
+
+    function showButtons() {
+        const hide = working.has(pocket.conversationId());
+
+        if (hide && buttons.length > 0) {
+            for (const button of buttons) {
+                button.remove();
+            }
+
+            buttons = [];
+            outline = null;
+        } else if (!hide && buttons.length === 0) {
+            outline = null;
+            buttons = [
+                pocket.composerButton({
+                    id: "prev",
+                    title: "Previous message (Alt+↑)",
+                    iconPath: UP,
+                    run: () => step(-1),
+                }),
+                pocket.composerButton({
+                    id: "next",
+                    title: "Next message (Alt+↓)",
+                    iconPath: DOWN,
+                    run: () => step(1),
+                }),
+                pocket.composerButton({
+                    id: "outline",
+                    title: "All your messages",
+                    iconPath: LIST,
+                    sheet: "outline",
+                    badge,
+                }),
+            ];
+            outline = buttons[2];
+        }
+    }
+
+    showButtons();
+
+    pocket.on("run", (data) => {
+        if (typeof data?.conversationId !== "number") {
+            return;
+        }
+
+        if (data.busy) {
+            working.add(data.conversationId);
+        } else {
+            working.delete(data.conversationId);
+        }
+
+        showButtons();
+    });
+
+    // A tab in the background, such as a phone's, can lose events: the app does not keep them. So when the tab shows
+    // again, forget what it knew, and show the buttons until the next event. Shown is how the module was before.
+    function onVisible() {
+        if (document.visibilityState === "visible" && working.size > 0) {
+            working.clear();
+            showButtons();
+        }
+    }
+
+    document.addEventListener("visibilitychange", onVisible);
+    pocket.onDispose(() => document.removeEventListener("visibilitychange", onVisible));
 
     pocket.composerKey({
         id: "prev",
@@ -343,6 +443,7 @@ export default function setup(pocket) {
             cursor = null;
             newest = null;
             showPlace(-1, 0);
+            showButtons();
         }
     });
 }
