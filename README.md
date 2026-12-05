@@ -5,17 +5,16 @@ A [Pi Pocket](https://github.com/TannerMidd/pi-pocket) drop-in that jumps betwee
 - Two buttons by the message box step to your previous or next message.
 - **Alt+↑** / **Alt+↓** in the message box do the same.
 - A third button opens an outline of all your messages. Tap one to jump to it.
-- While Pi works in the session, the three buttons step aside to leave room for Steer, Queue, and Stop.
 
-Messages that machines post as user messages (subagent reports, background tasks, schedules, PiP, linked sessions) are skipped.
+Tasks that PiP hands over and messages from your schedules count as prompts. Reports that machines post as user messages (subagents, background tasks, linked sessions, webhooks, watches) are skipped.
 
 ## What it does and does not do
 
-- It only adds to the app's page: no tools, hooks, routes, commands, or stored data. Its server part listens for the app's `run.started` and `run.ended` events and tells the tabs, so the buttons can step aside.
+- It only adds to the app's page: no tools, hooks, routes, commands, or stored data.
 - It makes no network calls. It reads messages with `pocket.messages` and jumps with `pocket.reveal`, so the server checks each person's access.
 - Its browser module loads for everyone who can view a session (`access: "view"`).
 
-Needs Pi Pocket 0.22.0 or newer.
+Needs Pi Pocket 0.20.0 or newer.
 
 ## Install
 
